@@ -1,0 +1,1461 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema Final Optimizado - Programa Tu Empresa</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; padding: 20px;
+        }
+        .container {
+            max-width: 1600px; margin: 0 auto; background: white;
+            border-radius: 15px; box-shadow: 0 20px 40px rgba(0,0,0,0.1); overflow: hidden;
+        }
+        .header {
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: white; padding: 30px; text-align: center; position: relative;
+        }
+        .header h1 { font-size: 2.5em; margin-bottom: 10px; font-weight: 700; }
+        .header p { font-size: 1.2em; opacity: 0.9; }
+        .sync-status {
+            position: absolute; top: 15px; right: 15px; padding: 8px 15px; border-radius: 20px;
+            font-size: 12px; background: rgba(40, 167, 69, 0.2); border: 1px solid rgba(40, 167, 69, 0.5);
+        }
+        .backup-controls {
+            position: absolute; top: 15px; left: 15px; display: flex; gap: 8px;
+        }
+        .backup-btn {
+            background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.3);
+            padding: 6px 10px; border-radius: 5px; cursor: pointer; font-size: 11px;
+        }
+        .tabs {
+            display: flex; background: #f8f9fa; border-bottom: 3px solid #e9ecef; overflow-x: auto;
+        }
+        .tab {
+            padding: 15px 25px; cursor: pointer; background: #f8f9fa; border: none;
+            font-size: 16px; font-weight: 600; color: #495057; transition: all 0.3s ease;
+        }
+        .tab:hover { background: #e9ecef; color: #2a5298; }
+        .tab.active { background: #2a5298; color: white; }
+        .tab-content { display: none; padding: 30px; min-height: 600px; }
+        .tab-content.active { display: block; }
+        .dashboard {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 25px; margin-bottom: 30px;
+        }
+        .metric-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white; padding: 25px; border-radius: 15px; text-align: center;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1); transition: transform 0.3s ease;
+        }
+        .metric-card:hover { transform: translateY(-5px); }
+        .metric-value { font-size: 3em; font-weight: 700; margin-bottom: 10px; }
+        .metric-label { font-size: 1.1em; opacity: 0.9; }
+        .form-section {
+            background: #f8f9fa; padding: 25px; border-radius: 15px; margin-bottom: 25px;
+        }
+        .form-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px;
+        }
+        .form-group { display: flex; flex-direction: column; }
+        .form-group label { font-weight: 600; margin-bottom: 8px; color: #495057; }
+        .form-group input, .form-group select, .form-group textarea {
+            padding: 12px; border: 2px solid #e9ecef; border-radius: 8px; font-size: 14px;
+        }
+        .btn {
+            background: linear-gradient(135deg, #2a5298 0%, #1e3c72 100%);
+            color: white; padding: 12px 30px; border: none; border-radius: 8px;
+            font-size: 16px; font-weight: 600; cursor: pointer; transition: all 0.3s ease;
+        }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+        .btn-success { background: linear-gradient(135deg, #28a745 0%, #20c997 100%); }
+        .btn-warning { background: linear-gradient(135deg, #ffc107 0%, #fd7e14 100%); color: #212529; }
+        .btn-small { padding: 5px 10px; font-size: 12px; margin-left: 5px; }
+        .btn-edit { background: #ffc107; color: #212529; }
+        .btn-remove { background: #dc3545; color: white; }
+        .calendar-container {
+            background: white; border-radius: 15px; padding: 25px; box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+        }
+        .calendar-header {
+            display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;
+        }
+        .calendar-nav button {
+            background: #2a5298; color: white; border: none; padding: 8px 15px; border-radius: 5px; cursor: pointer;
+        }
+        .calendar-grid {
+            display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px;
+            background: #e9ecef; border-radius: 10px; padding: 20px;
+        }
+        .calendar-day {
+            background: white; padding: 12px; min-height: 100px; border-radius: 8px; font-size: 12px;
+        }
+        .calendar-day.header {
+            background: #2a5298; color: white; text-align: center; font-weight: 600;
+            min-height: 40px; display: flex; align-items: center; justify-content: center;
+        }
+        .calendar-day.today { background: #e7f3ff; border: 2px solid #2a5298; }
+        .day-number { font-weight: bold; margin-bottom: 5px; color: #333; }
+        .calendar-event {
+            color: white; padding: 2px 6px; border-radius: 3px; font-size: 10px;
+            margin: 1px 0; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .specialist-legend {
+            background: #f8f9fa; padding: 15px; border-radius: 10px; margin-bottom: 15px;
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;
+        }
+        .legend-item {
+            display: flex; align-items: center; gap: 8px; font-size: 12px;
+        }
+        .legend-color {
+            width: 20px; height: 15px; border-radius: 3px;
+        }
+        .data-table {
+            width: 100%; border-collapse: collapse; background: white; border-radius: 15px;
+            overflow: hidden; box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+        }
+        .data-table th {
+            background: #2a5298; color: white; padding: 15px 10px; text-align: left; font-weight: 600; font-size: 13px;
+        }
+        .data-table td {
+            padding: 12px 10px; border-bottom: 1px solid #e9ecef; font-size: 12px;
+        }
+        .data-table tr:hover { background: #f8f9fa; }
+        .alert {
+            padding: 15px 20px; border-radius: 8px; margin-bottom: 20px; font-weight: 500;
+        }
+        .alert-success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .alert-info { background: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+        .alert-warning { background: #fff3cd; color: #856404; border: 1px solid #ffeaa7; }
+        .progress-bar {
+            width: 100%; height: 25px; background: #e9ecef; border-radius: 12px; overflow: hidden; margin: 10px 0;
+        }
+        .progress-fill {
+            height: 100%; transition: width 0.5s ease; display: flex; align-items: center;
+            justify-content: center; color: white; font-weight: bold; font-size: 12px;
+        }
+        .config-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 25px;
+        }
+        .config-card {
+            background: white; padding: 20px; border-radius: 10px; box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        .config-card h4 { color: #2a5298; margin-bottom: 15px; font-size: 1.2em; }
+        .editable-list {
+            border: 2px solid #e9ecef; border-radius: 8px; padding: 15px; min-height: 200px; background: #fafafa;
+        }
+        .list-item {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 10px; margin: 5px 0; background: white; border-radius: 5px; border: 1px solid #e9ecef;
+        }
+        .list-item.active { background: #e7f3ff; border-color: #2a5298; }
+        .list-item input { border: none; background: transparent; font-size: 14px; flex-grow: 1; padding: 5px; }
+        .notification {
+            position: fixed; top: 20px; right: 20px; z-index: 1000; max-width: 400px;
+            padding: 15px 20px; border-radius: 8px; box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            font-weight: 500; animation: slideInRight 0.3s ease;
+        }
+        .notification.success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .notification.error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .notification.warning { background: #fff3cd; color: #856404; border: 1px solid #ffeaa7; }
+        .notification.info { background: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+        @keyframes slideInRight { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        .status-completada { color: #28a745; font-weight: bold; }
+        .status-programada { color: #007bff; font-weight: bold; }
+        .status-en-curso { color: #ffc107; font-weight: bold; }
+        .status-cancelada { color: #dc3545; font-weight: bold; }
+        .data-sync-info {
+            background: #e7f3ff; padding: 10px; border-radius: 5px; font-size: 12px;
+            margin-bottom: 15px; border: 1px solid #b3d7ff;
+        }
+        .export-section {
+            text-align: center; margin-top: 30px; padding: 25px; background: #f8f9fa; border-radius: 15px;
+        }
+        @media (max-width: 768px) {
+            .form-grid, .config-grid, .dashboard { grid-template-columns: 1fr; }
+            .calendar-day { min-height: 80px; padding: 8px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="backup-controls">
+                <button class="backup-btn" onclick="guardarManual()">💾 Guardar</button>
+                <button class="backup-btn" onclick="exportarCompleto()">📊 Exportar</button>
+                <button class="backup-btn" onclick="verificarDatos()">✅ Verificar</button>
+            </div>
+            
+            <div class="sync-status" id="syncStatus">
+                <span id="syncText">🟢 Sistema Listo</span>
+            </div>
+            
+            <h1>🎯 Sistema Final Optimizado</h1>
+            <p>Programa Tu Empresa | Ministerio de la Producción | Versión Mejorada con Ordenamiento</p>
+        </div>
+        
+        <div class="tabs">
+            <button class="tab active" onclick="showTab('dashboard')">📊 Dashboard</button>
+            <button class="tab" onclick="showTab('registro')">📝 Registro</button>
+            <button class="tab" onclick="showTab('calendario')">📅 Calendario</button>
+            <button class="tab" onclick="showTab('seguimiento')">📈 Seguimiento</button>
+            <button class="tab" onclick="showTab('reportes')">📋 Reportes</button>
+            <button class="tab" onclick="showTab('configuracion')">⚙️ Configuración</button>
+        </div>
+        
+        <!-- DASHBOARD -->
+        <div id="dashboard" class="tab-content active">
+            <div class="data-sync-info">
+                <strong>🔄 Estado:</strong> <span id="estadoSistema">Sistema inicializado</span> | 
+                <strong>Última actualización:</strong> <span id="ultimaActualizacion">--</span> |
+                <strong>Datos guardados:</strong> <span id="totalGuardadas">0</span>
+            </div>
+            
+            <div class="dashboard">
+                <div class="metric-card">
+                    <div class="metric-value" id="totalCapacitaciones">0</div>
+                    <div class="metric-label">Capacitaciones</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value" id="totalParticipantes">0</div>
+                    <div class="metric-label">Participantes</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value" id="totalEmpresas">0</div>
+                    <div class="metric-label">Empresas</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value" id="especialistasActivos">15</div>
+                    <div class="metric-label">Especialistas</div>
+                </div>
+            </div>
+            
+            <div style="background: white; border-radius: 15px; padding: 25px; box-shadow: 0 5px 15px rgba(0,0,0,0.08);">
+                <h3 style="color: #2a5298; margin-bottom: 20px;">🎯 Cumplimiento de Metas</h3>
+                <div id="metasProgress"></div>
+            </div>
+        </div>
+        
+        <!-- REGISTRO -->
+        <div id="registro" class="tab-content">
+            <div class="alert alert-success">
+                <strong>✅ Registro:</strong> Los datos se ordenan automáticamente por fecha y hora en todas las vistas.
+            </div>
+            
+            <div class="form-section">
+                <h3>📝 Nueva Capacitación</h3>
+                <form id="capacitacionForm">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Especialista *</label>
+                            <select id="especialista" required>
+                                <option value="">Seleccionar...</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Fecha *</label>
+                            <input type="date" id="fecha" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Hora Inicio *</label>
+                            <input type="time" id="horaInicio" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Hora Fin *</label>
+                            <input type="time" id="horaFin" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Dimensión *</label>
+                            <select id="dimension" required>
+                                <option value="">Seleccionar...</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Modalidad *</label>
+                            <select id="modalidad" required>
+                                <option value="">Seleccionar...</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Tema *</label>
+                            <input type="text" id="tema" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Lugar *</label>
+                            <input type="text" id="lugar" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Participantes *</label>
+                            <input type="number" id="participantes" min="1" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Empresas *</label>
+                            <input type="number" id="numEmpresas" min="1" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Estado</label>
+                            <select id="estado">
+                                <option value="Programada">Programada</option>
+                                <option value="En Curso">En Curso</option>
+                                <option value="Completada">Completada</option>
+                                <option value="Cancelada">Cancelada</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Coordinador</label>
+                            <input type="text" id="coordinador">
+                        </div>
+                        <div class="form-group" style="grid-column: 1/-1;">
+                            <label>Observaciones</label>
+                            <textarea id="observaciones" rows="3"></textarea>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn" style="margin-top: 20px;">💾 Registrar</button>
+                </form>
+            </div>
+        </div>
+        
+        <!-- CALENDARIO -->
+        <div id="calendario" class="tab-content">
+            <div class="alert alert-info">
+                <strong>📅 Calendario:</strong> Vista ordenada por hora con colores distintivos por especialista.
+            </div>
+            
+            <!-- Leyenda de colores por especialista -->
+            <div class="specialist-legend" id="specialistLegend"></div>
+            
+            <div class="calendar-container">
+                <div class="calendar-header">
+                    <h3>📅 Calendario de Capacitaciones</h3>
+                    <div style="display: flex; align-items: center; gap: 15px;">
+                        <button class="calendar-nav" onclick="previousMonth()">← Anterior</button>
+                        <span id="currentMonth">Agosto 2025</span>
+                        <button class="calendar-nav" onclick="nextMonth()">Siguiente →</button>
+                    </div>
+                </div>
+                <div class="calendar-grid" id="calendarGrid"></div>
+            </div>
+        </div>
+        
+        <!-- SEGUIMIENTO -->
+        <div id="seguimiento" class="tab-content">
+            <div class="alert alert-warning">
+                <strong>📈 Seguimiento:</strong> Tabla ordenada automáticamente por fecha y hora cronológica.
+            </div>
+            
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>ID</th><th>Fecha/Hora</th><th>Especialista</th><th>Tema</th>
+                        <th>Modalidad</th><th>Participantes</th><th>Estado</th><th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="seguimientoTableBody"></tbody>
+            </table>
+        </div>
+        
+        <!-- REPORTES -->
+        <div id="reportes" class="tab-content">
+            <div class="alert alert-success">
+                <strong>📋 Reportes:</strong> Análisis con datos ordenados cronológicamente.
+            </div>
+            
+            <div class="dashboard">
+                <div style="background: white; border-radius: 10px; padding: 20px; box-shadow: 0 5px 15px rgba(0,0,0,0.1);">
+                    <h4 style="color: #2a5298; margin-bottom: 15px;">⭐ Top Especialistas</h4>
+                    <div id="topEspecialistas"></div>
+                </div>
+                <div style="background: white; border-radius: 10px; padding: 20px; box-shadow: 0 5px 15px rgba(0,0,0,0.1);">
+                    <h4 style="color: #2a5298; margin-bottom: 15px;">📊 Por Dimensión</h4>
+                    <div id="estadisticasDimensiones"></div>
+                </div>
+            </div>
+            
+            <div class="export-section">
+                <h3>📊 Exportar Reportes</h3>
+                <button class="btn btn-success" onclick="exportarReporte()">📊 Reporte Ejecutivo</button>
+                <button class="btn btn-warning" onclick="exportarConfiguracion()" style="margin-left: 10px;">⚙️ Configuración</button>
+            </div>
+        </div>
+        
+        <!-- CONFIGURACIÓN -->
+        <div id="configuracion" class="tab-content">
+            <div class="alert alert-info">
+                <strong>⚙️ Configuración:</strong> Ampliado hasta 15 especialistas. Cambios se guardan automáticamente.
+            </div>
+            
+            <div class="config-grid">
+                <div class="config-card">
+                    <h4>👥 Especialistas (<span id="countActive">15</span>/15)</h4>
+                    <div class="editable-list" id="especialistasList"></div>
+                    <button class="btn btn-success" onclick="addEspecialista()" style="margin-top: 10px;">➕ Agregar</button>
+                </div>
+                
+                <div class="config-card">
+                    <h4>📋 Dimensiones (<span id="countDimensiones">6</span>)</h4>
+                    <div class="editable-list" id="dimensionesList"></div>
+                    <button class="btn btn-success" onclick="addDimension()" style="margin-top: 10px;">➕ Agregar</button>
+                </div>
+                
+                <div class="config-card">
+                    <h4>🔄 Modalidades (<span id="countModalidades">3</span>)</h4>
+                    <div class="editable-list" id="modalidadesList"></div>
+                    <button class="btn btn-success" onclick="addModalidad()" style="margin-top: 10px;">➕ Agregar</button>
+                </div>
+                
+                <div class="config-card">
+                    <h4>⚙️ Metas</h4>
+                    <div class="form-group">
+                        <label>Capacitaciones:</label>
+                        <input type="number" id="metaCapacitaciones" value="30" min="1" onchange="updateMetas()">
+                    </div>
+                    <div class="form-group">
+                        <label>Participantes:</label>
+                        <input type="number" id="metaParticipantes" value="750" min="1" onchange="updateMetas()">
+                    </div>
+                    <div class="form-group">
+                        <label>Empresas:</label>
+                        <input type="number" id="metaEmpresas" value="120" min="1" onchange="updateMetas()">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Variables globales
+        let editingId = null;
+        let currentDate = new Date();
+        
+        // Colores únicos para cada especialista (15 colores distintivos)
+        const specialistColors = [
+            '#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4', '#FFEAA7',
+            '#DDA0DD', '#98D8C8', '#F7DC6F', '#BB8FCE', '#85C1E9',
+            '#F8C471', '#82E0AA', '#F1948A', '#85C1E9', '#D7BDE2'
+        ];
+
+        let config = {
+            especialistas: [
+                { id: 'ESP001', nombre: 'Ana García Rodríguez', especialidad: 'Gestión Empresarial', activo: true, color: specialistColors[0] },
+                { id: 'ESP002', nombre: 'Carlos Mendoza Silva', especialidad: 'Formalización', activo: true, color: specialistColors[1] },
+                { id: 'ESP003', nombre: 'María Santos López', especialidad: 'Financiamiento', activo: true, color: specialistColors[2] },
+                { id: 'ESP004', nombre: 'José Ramírez Torres', especialidad: 'Marketing', activo: true, color: specialistColors[3] },
+                { id: 'ESP005', nombre: 'Laura Flores Vega', especialidad: 'Producción', activo: true, color: specialistColors[4] },
+                { id: 'ESP006', nombre: 'Roberto Silva Morales', especialidad: 'Mujer Produce', activo: true, color: specialistColors[5] },
+                { id: 'ESP007', nombre: 'Carmen López Díaz', especialidad: 'Innovación', activo: true, color: specialistColors[6] },
+                { id: 'ESP008', nombre: 'Miguel Torres Ruiz', especialidad: 'Comercio Exterior', activo: true, color: specialistColors[7] },
+                { id: 'ESP009', nombre: '', especialidad: '', activo: false, color: specialistColors[8] },
+                { id: 'ESP010', nombre: '', especialidad: '', activo: false, color: specialistColors[9] },
+                { id: 'ESP011', nombre: '', especialidad: '', activo: false, color: specialistColors[10] },
+                { id: 'ESP012', nombre: '', especialidad: '', activo: false, color: specialistColors[11] },
+                { id: 'ESP013', nombre: '', especialidad: '', activo: false, color: specialistColors[12] },
+                { id: 'ESP014', nombre: '', especialidad: '', activo: false, color: specialistColors[13] },
+                { id: 'ESP015', nombre: '', especialidad: '', activo: false, color: specialistColors[14] }
+            ],
+            dimensiones: [
+                'Gestión Empresarial y Liderazgo', 'Formalización y Marco Legal',
+                'Acceso al Financiamiento', 'Marketing Digital y Comercialización',
+                'Producción y Control de Calidad', 'Mujer Produce - Empoderamiento Femenino'
+            ],
+            modalidades: ['Presencial', 'Virtual Sincrónica', 'Mixta (Blended Learning)'],
+            metas: { capacitaciones: 30, participantes: 750, empresas: 120 }
+        };
+
+        let capacitaciones = [
+            {
+                id: 'CAP001', especialistaId: 'ESP001', especialistaNombre: 'Ana García Rodríguez',
+                fecha: '2025-08-05', horaInicio: '09:00', horaFin: '12:00',
+                tema: 'Planificación Estratégica para MYPES', dimension: 'Gestión Empresarial y Liderazgo',
+                modalidad: 'Presencial', lugar: 'Auditorio PRODUCE Lima',
+                participantes: 25, numEmpresas: 5, estado: 'Completada',
+                coordinador: 'Coord. Lima Norte', observaciones: 'Excelente participación'
+            },
+            {
+                id: 'CAP002', especialistaId: 'ESP006', especialistaNombre: 'Roberto Silva Morales',
+                fecha: '2025-08-07', horaInicio: '14:00', horaFin: '17:00',
+                tema: 'Empoderamiento Empresarial Femenino', dimension: 'Mujer Produce - Empoderamiento Femenino',
+                modalidad: 'Virtual Sincrónica', lugar: 'Plataforma Zoom',
+                participantes: 30, numEmpresas: 8, estado: 'Completada',
+                coordinador: 'Coord. Mujer Produce', observaciones: 'Alta demanda'
+            }
+        ];
+
+        // Función para ordenar capacitaciones por fecha y hora
+        function sortCapacitaciones(caps) {
+            return caps.sort((a, b) => {
+                const dateTimeA = new Date(`${a.fecha}T${a.horaInicio}`);
+                const dateTimeB = new Date(`${b.fecha}T${b.horaInicio}`);
+                return dateTimeA - dateTimeB;
+            });
+        }
+
+        // Función para obtener color del especialista
+        function getSpecialistColor(especialistaId) {
+            const specialist = config.especialistas.find(esp => esp.id === especialistaId);
+            return specialist ? specialist.color : '#666666';
+        }
+
+        // Persistencia de datos
+        function cargarDatos() {
+            try {
+                const configGuardada = localStorage.getItem('sistemaConfig');
+                if (configGuardada) {
+                    const configCargada = JSON.parse(configGuardada);
+                    // Asegurar que todos los especialistas tengan colores asignados
+                    configCargada.especialistas.forEach((esp, index) => {
+                        if (!esp.color) esp.color = specialistColors[index % specialistColors.length];
+                    });
+                    config = configCargada;
+                }
+                
+                const capacitacionesGuardadas = localStorage.getItem('sistemaCapacitaciones');
+                if (capacitacionesGuardadas) {
+                    capacitaciones = JSON.parse(capacitacionesGuardadas);
+                    // Ordenar las capacitaciones cargadas
+                    capacitaciones = sortCapacitaciones(capacitaciones);
+                }
+                
+                actualizarEstadoSistema('Datos cargados y ordenados');
+                return true;
+            } catch (error) {
+                console.error('Error al cargar:', error);
+                return false;
+            }
+        }
+
+        function guardarDatos() {
+            try {
+                // Ordenar antes de guardar
+                capacitaciones = sortCapacitaciones(capacitaciones);
+                
+                localStorage.setItem('sistemaConfig', JSON.stringify(config));
+                localStorage.setItem('sistemaCapacitaciones', JSON.stringify(capacitaciones));
+                localStorage.setItem('sistemaUltimaActualizacion', new Date().toISOString());
+                
+                actualizarEstadoSistema('Datos guardados y ordenados correctamente');
+                return true;
+            } catch (error) {
+                console.error('Error al guardar:', error);
+                actualizarEstadoSistema('Error al guardar datos');
+                return false;
+            }
+        }
+
+        function verificarDatos() {
+            try {
+                const test1 = localStorage.getItem('sistemaConfig');
+                const test2 = localStorage.getItem('sistemaCapacitaciones');
+                
+                if (test1 && test2) {
+                    const total = JSON.parse(test2).length;
+                    mostrarNotificacion(`✅ ${total} capacitaciones verificadas y ordenadas`, 'success');
+                } else {
+                    mostrarNotificacion('⚠️ No se encontraron datos guardados', 'warning');
+                }
+            } catch (error) {
+                mostrarNotificacion('❌ Error en verificación', 'error');
+            }
+        }
+
+        function guardarManual() {
+            mostrarSyncStatus('saving');
+            setTimeout(() => {
+                if (guardarDatos()) {
+                    mostrarNotificacion('✅ Guardado manual exitoso con ordenamiento', 'success');
+                    mostrarSyncStatus('success');
+                    updateAllViews(); // Refrescar vistas para mostrar el ordenamiento
+                } else {
+                    mostrarNotificacion('❌ Error al guardar', 'error');
+                }
+            }, 500);
+        }
+
+        // Notificaciones
+        function mostrarNotificacion(mensaje, tipo = 'info', duracion = 4000) {
+            const existentes = document.querySelectorAll('.notification');
+            existentes.forEach(n => n.remove());
+            
+            const notification = document.createElement('div');
+            notification.className = `notification ${tipo}`;
+            notification.innerHTML = mensaje.replace(/\n/g, '<br>');
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                if (notification.parentNode) notification.remove();
+            }, duracion);
+        }
+
+        function mostrarSyncStatus(estado) {
+            const syncText = document.getElementById('syncText');
+            if (!syncText) return;
+            
+            switch (estado) {
+                case 'success': syncText.textContent = '🟢 Datos Ordenados'; break;
+                case 'saving': syncText.textContent = '🟡 Guardando...'; break;
+                case 'error': syncText.textContent = '🔴 Error'; break;
+                default: syncText.textContent = '🟢 Sistema Listo';
+            }
+        }
+
+        function actualizarEstadoSistema(mensaje) {
+            const estadoEl = document.getElementById('estadoSistema');
+            const ultimaActEl = document.getElementById('ultimaActualizacion');
+            const totalGuardadas = document.getElementById('totalGuardadas');
+            
+            if (estadoEl) estadoEl.textContent = mensaje;
+            if (ultimaActEl) ultimaActEl.textContent = new Date().toLocaleString('es-PE');
+            if (totalGuardadas) totalGuardadas.textContent = capacitaciones.length;
+        }
+
+        // Renderizado de leyenda de especialistas
+        function renderSpecialistLegend() {
+            const legend = document.getElementById('specialistLegend');
+            if (!legend) return;
+            
+            legend.innerHTML = '<h4 style="grid-column: 1/-1; margin-bottom: 10px; color: #2a5298;">🎨 Colores por Especialista</h4>';
+            
+            const activeSpecialists = config.especialistas.filter(esp => esp.activo && esp.nombre.trim());
+            activeSpecialists.forEach(esp => {
+                const legendItem = document.createElement('div');
+                legendItem.className = 'legend-item';
+                legendItem.innerHTML = `
+                    <div class="legend-color" style="background-color: ${esp.color};"></div>
+                    <span>${esp.nombre}</span>
+                `;
+                legend.appendChild(legendItem);
+            });
+        }
+
+        // Renderizado
+        function renderEspecialistas() {
+            const container = document.getElementById('especialistasList');
+            if (!container) return;
+            
+            container.innerHTML = '';
+            config.especialistas.forEach((esp, index) => {
+                const div = document.createElement('div');
+                div.className = `list-item ${esp.activo ? 'active' : ''}`;
+                div.innerHTML = `
+                    <div style="flex-grow: 1;">
+                        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 5px;">
+                            <div style="width: 20px; height: 15px; background-color: ${esp.color}; border-radius: 3px;"></div>
+                            <input type="text" placeholder="Nombre" value="${esp.nombre}" 
+                                   onchange="updateEspecialista(${index}, 'nombre', this.value)" 
+                                   style="width: 100%;">
+                        </div>
+                        <input type="text" placeholder="Especialidad" value="${esp.especialidad}" 
+                               onchange="updateEspecialista(${index}, 'especialidad', this.value)" 
+                               style="width: 100%; font-size: 12px;">
+                    </div>
+                    <button class="btn-small ${esp.activo ? 'btn-remove' : 'btn-add'}" 
+                            onclick="toggleEspecialista(${index})">
+                        ${esp.activo ? '🗑️' : '✅'}
+                    </button>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function renderDimensiones() {
+            const container = document.getElementById('dimensionesList');
+            if (!container) return;
+            
+            container.innerHTML = '';
+            config.dimensiones.forEach((dim, index) => {
+                const div = document.createElement('div');
+                div.className = 'list-item active';
+                div.innerHTML = `
+                    <input type="text" value="${dim}" onchange="updateDimension(${index}, this.value)" style="flex-grow: 1;">
+                    <button class="btn-small btn-remove" onclick="removeDimension(${index})">🗑️</button>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function renderModalidades() {
+            const container = document.getElementById('modalidadesList');
+            if (!container) return;
+            
+            container.innerHTML = '';
+            config.modalidades.forEach((mod, index) => {
+                const div = document.createElement('div');
+                div.className = 'list-item active';
+                div.innerHTML = `
+                    <input type="text" value="${mod}" onchange="updateModalidad(${index}, this.value)" style="flex-grow: 1;">
+                    <button class="btn-small btn-remove" onclick="removeModalidad(${index})">🗑️</button>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function renderConfiguration() {
+            renderEspecialistas();
+            renderDimensiones();
+            renderModalidades();
+            updateConfigCounts();
+            renderSpecialistLegend();
+        }
+
+        function updateConfigCounts() {
+            const activeEsp = config.especialistas.filter(esp => esp.activo && esp.nombre.trim()).length;
+            
+            const countActive = document.getElementById('countActive');
+            const countDimensiones = document.getElementById('countDimensiones');
+            const countModalidades = document.getElementById('countModalidades');
+            
+            if (countActive) countActive.textContent = activeEsp;
+            if (countDimensiones) countDimensiones.textContent = config.dimensiones.length;
+            if (countModalidades) countModalidades.textContent = config.modalidades.length;
+        }
+
+        // Configuración con persistencia
+        function updateEspecialista(index, field, value) {
+            config.especialistas[index][field] = value;
+            if (value.trim() && !config.especialistas[index].activo) {
+                config.especialistas[index].activo = true;
+                renderEspecialistas();
+            }
+            updateConfigCounts();
+            populateSelects();
+            updateAllViews();
+            guardarDatos();
+        }
+
+        function toggleEspecialista(index) {
+            config.especialistas[index].activo = !config.especialistas[index].activo;
+            if (!config.especialistas[index].activo) {
+                config.especialistas[index].nombre = '';
+                config.especialistas[index].especialidad = '';
+            }
+            renderEspecialistas();
+            updateConfigCounts();
+            populateSelects();
+            updateAllViews();
+            guardarDatos();
+        }
+
+        function addEspecialista() {
+            const inactivo = config.especialistas.find(esp => !esp.activo);
+            if (inactivo) {
+                inactivo.activo = true;
+                inactivo.nombre = 'Nuevo Especialista';
+                inactivo.especialidad = 'Por definir';
+                renderEspecialistas();
+                updateConfigCounts();
+                populateSelects();
+                renderSpecialistLegend();
+                guardarDatos();
+                mostrarNotificacion('✅ Especialista agregado', 'success');
+            } else {
+                mostrarNotificacion('⚠️ Máximo 15 especialistas', 'warning');
+            }
+        }
+
+        function updateDimension(index, value) {
+            config.dimensiones[index] = value;
+            populateSelects();
+            guardarDatos();
+        }
+
+        function addDimension() {
+            config.dimensiones.push('Nueva Dimensión');
+            renderDimensiones();
+            updateConfigCounts();
+            populateSelects();
+            guardarDatos();
+        }
+
+        function removeDimension(index) {
+            if (config.dimensiones.length > 1) {
+                config.dimensiones.splice(index, 1);
+                renderDimensiones();
+                updateConfigCounts();
+                populateSelects();
+                guardarDatos();
+            }
+        }
+
+        function updateModalidad(index, value) {
+            config.modalidades[index] = value;
+            populateSelects();
+            guardarDatos();
+        }
+
+        function addModalidad() {
+            config.modalidades.push('Nueva Modalidad');
+            renderModalidades();
+            updateConfigCounts();
+            populateSelects();
+            guardarDatos();
+            mostrarNotificacion('✅ Modalidad agregada', 'success');
+        }
+
+        function removeModalidad(index) {
+            if (config.modalidades.length > 1) {
+                config.modalidades.splice(index, 1);
+                renderModalidades();
+                updateConfigCounts();
+                populateSelects();
+                guardarDatos();
+            }
+        }
+
+        function updateMetas() {
+            config.metas.capacitaciones = parseInt(document.getElementById('metaCapacitaciones').value);
+            config.metas.participantes = parseInt(document.getElementById('metaParticipantes').value);
+            config.metas.empresas = parseInt(document.getElementById('metaEmpresas').value);
+            updateAllViews();
+            guardarDatos();
+        }
+
+        // Interfaz
+        function populateSelects() {
+            const espSelect = document.getElementById('especialista');
+            if (espSelect) {
+                const currentEsp = espSelect.value;
+                espSelect.innerHTML = '<option value="">Seleccionar...</option>';
+                config.especialistas.filter(esp => esp.activo && esp.nombre.trim()).forEach(esp => {
+                    const option = document.createElement('option');
+                    option.value = esp.id;
+                    option.textContent = `${esp.nombre} - ${esp.especialidad}`;
+                    espSelect.appendChild(option);
+                });
+                if (currentEsp) espSelect.value = currentEsp;
+            }
+
+            const dimSelect = document.getElementById('dimension');
+            if (dimSelect) {
+                const currentDim = dimSelect.value;
+                dimSelect.innerHTML = '<option value="">Seleccionar...</option>';
+                config.dimensiones.forEach(dim => {
+                    const option = document.createElement('option');
+                    option.value = dim;
+                    option.textContent = dim;
+                    dimSelect.appendChild(option);
+                });
+                if (currentDim) dimSelect.value = currentDim;
+            }
+
+            const modSelect = document.getElementById('modalidad');
+            if (modSelect) {
+                const currentMod = modSelect.value;
+                modSelect.innerHTML = '<option value="">Seleccionar...</option>';
+                config.modalidades.forEach(mod => {
+                    const option = document.createElement('option');
+                    option.value = mod;
+                    option.textContent = mod;
+                    modSelect.appendChild(option);
+                });
+                if (currentMod) modSelect.value = currentMod;
+            }
+        }
+
+        function showTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            
+            const tabContent = document.getElementById(tabName);
+            if (tabContent) tabContent.classList.add('active');
+            
+            if (event?.target) event.target.classList.add('active');
+            
+            if (tabName === 'calendario') {
+                generateCalendar();
+                renderSpecialistLegend();
+            } else if (tabName === 'reportes') {
+                updateReports();
+            } else if (tabName === 'configuracion') {
+                renderConfiguration();
+            }
+        }
+
+        function setupEventListeners() {
+            const form = document.getElementById('capacitacionForm');
+            if (form) {
+                form.addEventListener('submit', function(e) {
+                    e.preventDefault();
+                    if (editingId) updateCapacitacion(editingId);
+                    else addCapacitacion();
+                });
+            }
+        }
+
+        function resetForm() {
+            const form = document.getElementById('capacitacionForm');
+            if (form) {
+                form.reset();
+                editingId = null;
+                setDefaultDate();
+            }
+        }
+
+        function setDefaultDate() {
+            const today = new Date().toISOString().split('T')[0];
+            const fechaInput = document.getElementById('fecha');
+            if (fechaInput) fechaInput.value = today;
+        }
+
+        // Capacitaciones
+        function addCapacitacion() {
+            const especialistaId = document.getElementById('especialista').value;
+            const especialista = config.especialistas.find(esp => esp.id === especialistaId);
+            
+            if (!especialista) {
+                mostrarNotificacion('⚠️ Seleccione un especialista válido', 'warning');
+                return;
+            }
+
+            const newCap = {
+                id: 'CAP' + String(capacitaciones.length + 1).padStart(3, '0'),
+                especialistaId: especialistaId,
+                especialistaNombre: especialista.nombre,
+                fecha: document.getElementById('fecha').value,
+                horaInicio: document.getElementById('horaInicio').value,
+                horaFin: document.getElementById('horaFin').value,
+                tema: document.getElementById('tema').value,
+                dimension: document.getElementById('dimension').value,
+                modalidad: document.getElementById('modalidad').value,
+                lugar: document.getElementById('lugar').value,
+                participantes: parseInt(document.getElementById('participantes').value),
+                numEmpresas: parseInt(document.getElementById('numEmpresas').value),
+                estado: document.getElementById('estado').value,
+                coordinador: document.getElementById('coordinador').value || 'Sin asignar',
+                observaciones: document.getElementById('observaciones').value || 'Sin observaciones'
+            };
+            
+            capacitaciones.push(newCap);
+            // Ordenar inmediatamente después de agregar
+            capacitaciones = sortCapacitaciones(capacitaciones);
+            
+            updateAllViews();
+            resetForm();
+            
+            mostrarSyncStatus('saving');
+            setTimeout(() => {
+                if (guardarDatos()) {
+                    mostrarNotificacion('✅ Capacitación registrada y ordenada automáticamente', 'success');
+                    mostrarSyncStatus('success');
+                } else {
+                    mostrarNotificacion('❌ Error al guardar', 'error');
+                }
+            }, 300);
+        }
+
+        function editCapacitacion(id) {
+            const cap = capacitaciones.find(c => c.id === id);
+            if (cap) {
+                editingId = id;
+                document.getElementById('especialista').value = cap.especialistaId;
+                document.getElementById('fecha').value = cap.fecha;
+                document.getElementById('horaInicio').value = cap.horaInicio;
+                document.getElementById('horaFin').value = cap.horaFin;
+                document.getElementById('tema').value = cap.tema;
+                document.getElementById('dimension').value = cap.dimension;
+                document.getElementById('modalidad').value = cap.modalidad;
+                document.getElementById('lugar').value = cap.lugar;
+                document.getElementById('participantes').value = cap.participantes;
+                document.getElementById('numEmpresas').value = cap.numEmpresas;
+                document.getElementById('estado').value = cap.estado;
+                document.getElementById('coordinador').value = cap.coordinador;
+                document.getElementById('observaciones').value = cap.observaciones;
+                
+                showTab('registro');
+                mostrarNotificacion('📝 Cargada para edición', 'info');
+            }
+        }
+
+        function updateCapacitacion(id) {
+            const index = capacitaciones.findIndex(cap => cap.id === id);
+            if (index !== -1) {
+                const especialistaId = document.getElementById('especialista').value;
+                const especialista = config.especialistas.find(esp => esp.id === especialistaId);
+                
+                capacitaciones[index] = {
+                    ...capacitaciones[index],
+                    especialistaId: especialistaId,
+                    especialistaNombre: especialista.nombre,
+                    fecha: document.getElementById('fecha').value,
+                    horaInicio: document.getElementById('horaInicio').value,
+                    horaFin: document.getElementById('horaFin').value,
+                    tema: document.getElementById('tema').value,
+                    dimension: document.getElementById('dimension').value,
+                    modalidad: document.getElementById('modalidad').value,
+                    lugar: document.getElementById('lugar').value,
+                    participantes: parseInt(document.getElementById('participantes').value),
+                    numEmpresas: parseInt(document.getElementById('numEmpresas').value),
+                    estado: document.getElementById('estado').value,
+                    coordinador: document.getElementById('coordinador').value || 'Sin asignar',
+                    observaciones: document.getElementById('observaciones').value || 'Sin observaciones'
+                };
+                
+                // Reordenar después de actualizar
+                capacitaciones = sortCapacitaciones(capacitaciones);
+                
+                updateAllViews();
+                resetForm();
+                
+                if (guardarDatos()) {
+                    mostrarNotificacion('✅ Actualizada y reordenada automáticamente', 'success');
+                } else {
+                    mostrarNotificacion('❌ Error al guardar', 'error');
+                }
+            }
+        }
+
+        function deleteCapacitacion(id) {
+            if (confirm('¿Eliminar esta capacitación? No se puede deshacer.')) {
+                capacitaciones = capacitaciones.filter(cap => cap.id !== id);
+                // Mantener ordenamiento después de eliminar
+                capacitaciones = sortCapacitaciones(capacitaciones);
+                
+                updateAllViews();
+                
+                if (guardarDatos()) {
+                    mostrarNotificacion('✅ Eliminada y datos reordenados', 'success');
+                } else {
+                    mostrarNotificacion('❌ Error al guardar', 'error');
+                }
+            }
+        }
+
+        // Actualización de vistas
+        function updateAllViews() {
+            updateDashboard();
+            updateSeguimientoTable();
+            generateCalendar();
+            updateReports();
+            renderSpecialistLegend();
+        }
+
+        function updateDashboard() {
+            const totalCap = capacitaciones.length;
+            const totalPart = capacitaciones.reduce((sum, cap) => sum + cap.participantes, 0);
+            const totalEmp = capacitaciones.reduce((sum, cap) => sum + cap.numEmpresas, 0);
+            const activeEsp = config.especialistas.filter(esp => esp.activo && esp.nombre.trim()).length;
+
+            document.getElementById('totalCapacitaciones').textContent = totalCap;
+            document.getElementById('totalParticipantes').textContent = totalPart;
+            document.getElementById('totalEmpresas').textContent = totalEmp;
+            document.getElementById('especialistasActivos').textContent = activeEsp;
+
+            updateMetasProgress(totalCap, totalPart, totalEmp);
+        }
+
+        function updateMetasProgress(cap, part, emp) {
+            const progCap = Math.min(100, (cap / config.metas.capacitaciones) * 100);
+            const progPart = Math.min(100, (part / config.metas.participantes) * 100);
+            const progEmp = Math.min(100, (emp / config.metas.empresas) * 100);
+
+            const getColor = (p) => p >= 100 ? '#28a745' : p >= 70 ? '#ffc107' : '#dc3545';
+
+            const metasProgress = document.getElementById('metasProgress');
+            if (metasProgress) {
+                metasProgress.innerHTML = `
+                    <div style="margin-bottom: 15px;">
+                        <strong>Capacitaciones:</strong> ${cap} / ${config.metas.capacitaciones}
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width: ${progCap}%; background: ${getColor(progCap)};">${Math.round(progCap)}%</div>
+                        </div>
+                    </div>
+                    <div style="margin-bottom: 15px;">
+                        <strong>Participantes:</strong> ${part} / ${config.metas.participantes}
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width: ${progPart}%; background: ${getColor(progPart)};">${Math.round(progPart)}%</div>
+                        </div>
+                    </div>
+                    <div style="margin-bottom: 15px;">
+                        <strong>Empresas:</strong> ${emp} / ${config.metas.empresas}
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width: ${progEmp}%; background: ${getColor(progEmp)};">${Math.round(progEmp)}%</div>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        function updateSeguimientoTable() {
+            const tbody = document.getElementById('seguimientoTableBody');
+            if (!tbody) return;
+            
+            tbody.innerHTML = '';
+            
+            // Usar las capacitaciones ya ordenadas
+            const sortedCapacitaciones = sortCapacitaciones([...capacitaciones]);
+            
+            sortedCapacitaciones.forEach(cap => {
+                const row = document.createElement('tr');
+                const especialistColor = getSpecialistColor(cap.especialistaId);
+                
+                row.innerHTML = `
+                    <td>${cap.id}</td>
+                    <td>
+                        <strong>${formatDate(cap.fecha)}</strong><br>
+                        <small style="color: #666;">${cap.horaInicio} - ${cap.horaFin}</small>
+                    </td>
+                    <td>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <div style="width: 12px; height: 12px; background-color: ${especialistColor}; border-radius: 2px;"></div>
+                            ${cap.especialistaNombre}
+                        </div>
+                    </td>
+                    <td title="${cap.tema}">${cap.tema.length > 25 ? cap.tema.substring(0, 25) + '...' : cap.tema}</td>
+                    <td>${cap.modalidad}</td>
+                    <td>${cap.participantes}</td>
+                    <td><span class="status-${cap.estado.toLowerCase().replace(' ', '-')}">${cap.estado}</span></td>
+                    <td>
+                        <button class="btn-small btn-edit" onclick="editCapacitacion('${cap.id}')" title="Editar">✏️</button>
+                        <button class="btn-small btn-remove" onclick="deleteCapacitacion('${cap.id}')" title="Eliminar">🗑️</button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        // Calendario mejorado con ordenamiento por hora
+        function generateCalendar() {
+            const grid = document.getElementById('calendarGrid');
+            if (!grid) return;
+            
+            grid.innerHTML = '';
+            const year = currentDate.getFullYear();
+            const month = currentDate.getMonth();
+            const monthNames = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+                              'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+            
+            const currentMonthEl = document.getElementById('currentMonth');
+            if (currentMonthEl) currentMonthEl.textContent = `${monthNames[month]} ${year}`;
+            
+            const dayHeaders = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+            dayHeaders.forEach(day => {
+                const dayElement = document.createElement('div');
+                dayElement.className = 'calendar-day header';
+                dayElement.textContent = day;
+                grid.appendChild(dayElement);
+            });
+            
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const today = new Date();
+            
+            for (let i = 0; i < firstDay; i++) {
+                const emptyDay = document.createElement('div');
+                emptyDay.className = 'calendar-day';
+                emptyDay.style.backgroundColor = '#f8f9fa';
+                grid.appendChild(emptyDay);
+            }
+            
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dayElement = document.createElement('div');
+                dayElement.className = 'calendar-day';
+                
+                if (year === today.getFullYear() && month === today.getMonth() && day === today.getDate()) {
+                    dayElement.classList.add('today');
+                }
+                
+                const dayNumber = document.createElement('div');
+                dayNumber.className = 'day-number';
+                dayNumber.textContent = day;
+                dayElement.appendChild(dayNumber);
+                
+                const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const dayEvents = capacitaciones.filter(cap => cap.fecha === dateStr);
+                
+                // Ordenar eventos del día por hora de inicio
+                const sortedDayEvents = dayEvents.sort((a, b) => {
+                    return a.horaInicio.localeCompare(b.horaInicio);
+                });
+                
+                sortedDayEvents.forEach(cap => {
+                    const eventElement = document.createElement('div');
+                    eventElement.className = 'calendar-event';
+                    eventElement.style.backgroundColor = getSpecialistColor(cap.especialistaId);
+                    
+                    const shortName = cap.especialistaNombre.split(' ')[0];
+                    eventElement.textContent = `${cap.horaInicio} ${shortName}`;
+                    eventElement.title = `${cap.tema}\n${cap.especialistaNombre}\n${cap.horaInicio} - ${cap.horaFin}`;
+                    eventElement.onclick = () => showEventDetails(cap);
+                    dayElement.appendChild(eventElement);
+                });
+                
+                grid.appendChild(dayElement);
+            }
+        }
+
+        function previousMonth() {
+            currentDate.setMonth(currentDate.getMonth() - 1);
+            generateCalendar();
+        }
+
+        function nextMonth() {
+            currentDate.setMonth(currentDate.getMonth() + 1);
+            generateCalendar();
+        }
+
+        function showEventDetails(cap) {
+            const especialistColor = getSpecialistColor(cap.especialistaId);
+            const detalles = `📋 ${cap.tema}
+📅 ${formatDate(cap.fecha)}
+⏰ ${cap.horaInicio} - ${cap.horaFin}
+👤 ${cap.especialistaNombre}
+📍 ${cap.lugar}
+👥 ${cap.participantes} participantes
+🏢 ${cap.numEmpresas} empresas
+📊 ${cap.estado}`;
+            mostrarNotificacion(detalles, 'info', 6000);
+        }
+
+        // Reportes
+        function updateReports() {
+            const stats = {};
+            capacitaciones.forEach(cap => {
+                stats[cap.especialistaNombre] = (stats[cap.especialistaNombre] || 0) + 1;
+            });
+
+            const sorted = Object.entries(stats).sort((a, b) => b[1] - a[1]).slice(0, 5);
+            let html = '';
+            sorted.forEach(([nombre, count], index) => {
+                const medals = ['🥇', '🥈', '🥉', '🏅', '⭐'];
+                const especialista = config.especialistas.find(esp => esp.nombre === nombre);
+                const color = especialista ? especialista.color : '#666';
+                html += `
+                    <div style="padding: 8px; display: flex; align-items: center; gap: 10px;">
+                        <div style="width: 15px; height: 15px; background-color: ${color}; border-radius: 3px;"></div>
+                        ${medals[index]} ${nombre} (${count} cap.)
+                    </div>
+                `;
+            });
+
+            if (html === '') html = '<div>Sin datos</div>';
+            const topEspecialistas = document.getElementById('topEspecialistas');
+            if (topEspecialistas) topEspecialistas.innerHTML = html;
+
+            // Por dimensión
+            const dimStats = {};
+            capacitaciones.forEach(cap => {
+                dimStats[cap.dimension] = (dimStats[cap.dimension] || 0) + 1;
+            });
+
+            let dimHtml = '';
+            Object.entries(dimStats).sort((a, b) => b[1] - a[1]).forEach(([dim, count]) => {
+                dimHtml += `<div style="padding: 5px; font-size: 12px;">📊 ${dim}: ${count}</div>`;
+            });
+
+            if (dimHtml === '') dimHtml = '<div>Sin datos</div>';
+            const estadisticasDimensiones = document.getElementById('estadisticasDimensiones');
+            if (estadisticasDimensiones) estadisticasDimensiones.innerHTML = dimHtml;
+        }
+
+        function formatDate(dateStr) {
+            const date = new Date(dateStr + 'T00:00:00');
+            return date.toLocaleDateString('es-PE');
+        }
+
+        // Exportaciones mejoradas
+        function exportarCompleto() {
+            try {
+                const wb = XLSX.utils.book_new();
+                
+                // Hoja principal con reporte
+                const reporteData = [
+                    ['SISTEMA PROGRAMA TU EMPRESA - REPORTE COMPLETO ORDENADO'],
+                    ['Ministerio de la Producción'],
+                    ['Fecha:', new Date().toLocaleDateString('es-PE')],
+                    ['Total Capacitaciones:', capacitaciones.length],
+                    ['Total Participantes:', capacitaciones.reduce((sum, cap) => sum + cap.participantes, 0)],
+                    ['Total Empresas:', capacitaciones.reduce((sum, cap) => sum + cap.numEmpresas, 0)],
+                    [''],
+                    ['DETALLE DE CAPACITACIONES (ORDENADAS POR FECHA Y HORA)'],
+                    ['ID', 'Fecha', 'Hora Inicio', 'Hora Fin', 'Especialista', 'Tema', 'Dimensión', 'Modalidad', 'Lugar', 'Participantes', 'Empresas', 'Estado', 'Coordinador', 'Observaciones']
+                ];
+                
+                // Usar capacitaciones ordenadas
+                const sortedCapacitaciones = sortCapacitaciones([...capacitaciones]);
+                sortedCapacitaciones.forEach(cap => {
+                    reporteData.push([
+                        cap.id, cap.fecha, cap.horaInicio, cap.horaFin, cap.especialistaNombre, 
+                        cap.tema, cap.dimension, cap.modalidad, cap.lugar, cap.participantes, 
+                        cap.numEmpresas, cap.estado, cap.coordinador, cap.observaciones
+                    ]);
+                });
+                
+                const ws = XLSX.utils.aoa_to_sheet(reporteData);
+                XLSX.utils.book_append_sheet(wb, ws, "Reporte Principal");
+                
+                // Hoja de especialistas
+                const especialistasData = [
+                    ['ESPECIALISTAS CONFIGURADOS'],
+                    ['ID', 'Nombre', 'Especialidad', 'Estado', 'Color', 'Capacitaciones Dictadas']
+                ];
+                
+                config.especialistas.forEach(esp => {
+                    const numCaps = capacitaciones.filter(cap => cap.especialistaId === esp.id).length;
+                    especialistasData.push([
+                        esp.id, esp.nombre, esp.especialidad, 
+                        esp.activo ? 'Activo' : 'Inactivo', esp.color, numCaps
+                    ]);
+                });
+                
+                const wsEsp = XLSX.utils.aoa_to_sheet(especialistasData);
+                XLSX.utils.book_append_sheet(wb, wsEsp, "Especialistas");
+                
+                // Hoja de estadísticas
+                const statsData = [
+                    ['ESTADÍSTICAS DEL SISTEMA'],
+                    [''],
+                    ['RESUMEN POR ESPECIALISTA'],
+                    ['Especialista', 'Capacitaciones', 'Participantes', 'Empresas']
+                ];
+                
+                const espStats = {};
+                capacitaciones.forEach(cap => {
+                    if (!espStats[cap.especialistaNombre]) {
+                        espStats[cap.especialistaNombre] = {
+                            capacitaciones: 0,
+                            participantes: 0,
+                            empresas: 0
+                        };
+                    }
+                    espStats[cap.especialistaNombre].capacitaciones++;
+                    espStats[cap.especialistaNombre].participantes += cap.participantes;
+                    espStats[cap.especialistaNombre].empresas += cap.numEmpresas;
+                });
+                
+                Object.entries(espStats).forEach(([nombre, stats]) => {
+                    statsData.push([nombre, stats.capacitaciones, stats.participantes, stats.empresas]);
+                });
+                
+                const wsStats = XLSX.utils.aoa_to_sheet(statsData);
+                XLSX.utils.book_append_sheet(wb, wsStats, "Estadísticas");
+                
+                const fileName = `Sistema_ProgramaTuEmpresa_Ordenado_${new Date().toISOString().split('T')[0]}.xlsx`;
+                XLSX.writeFile(wb, fileName);
+                
+                mostrarNotificacion(`📊 Exportado con ordenamiento: ${fileName}`, 'success');
+            } catch (error) {
+                console.error('Error al exportar:', error);
+                mostrarNotificacion('❌ Error al exportar', 'error');
+            }
+        }
+
+        function exportarReporte() { exportarCompleto(); }
+        function exportarConfiguracion() { exportarCompleto(); }
+
+        // Inicialización mejorada
+        function inicializarSistema() {
+            console.log('🚀 Iniciando sistema mejorado...');
+            
+            try {
+                cargarDatos();
+                renderConfiguration();
+                populateSelects();
+                updateAllViews();
+                setDefaultDate();
+                setupEventListeners();
+                
+                // Auto-guardado cada 30 segundos
+                setInterval(guardarDatos, 30000);
+                window.addEventListener('beforeunload', guardarDatos);
+                
+                mostrarNotificacion('✅ Sistema mejorado iniciado con ordenamiento automático', 'success');
+                actualizarEstadoSistema('Sistema operativo con 15 especialistas');
+                console.log('✅ Sistema completamente funcional con mejoras implementadas');
+            } catch (error) {
+                console.error('❌ Error:', error);
+                mostrarNotificacion('❌ Error al inicializar', 'error');
+            }
+        }
+
+        // Inicialización automática
+        document.addEventListener('DOMContentLoaded', inicializarSistema);
+
+        // Manejo de errores mejorado
+        window.addEventListener('error', function(event) {
+            console.error('Error detectado:', event.error);
+            mostrarNotificacion('⚠️ Error detectado - Sistema funcionando en modo seguro', 'warning');
+            try { 
+                guardarDatos(); 
+                updateAllViews(); // Intentar recuperar vistas
+            } catch (e) { 
+                console.error('Error al guardar:', e); 
+            }
+        });
+
+        // Función de validación adicional
+        function validarIntegridad() {
+            let errores = [];
+            
+            // Verificar integridad de especialistas
+            capacitaciones.forEach(cap => {
+                const espExiste = config.especialistas.find(esp => esp.id === cap.especialistaId);
+                if (!espExiste) {
+                    errores.push(`Capacitación ${cap.id}: Especialista ${cap.especialistaId} no existe`);
+                }
+            });
+            
+            // Verificar fechas válidas
+            capacitaciones.forEach(cap => {
+                const fecha = new Date(cap.fecha);
+                if (isNaN(fecha.getTime())) {
+                    errores.push(`Capacitación ${cap.id}: Fecha inválida`);
+                }
+            });
+            
+            if (errores.length > 0) {
+                console.warn('Errores de integridad detectados:', errores);
+                mostrarNotificacion(`⚠️ ${errores.length} problemas de integridad detectados`, 'warning');
+            }
+            
+            return errores.length === 0;
+        }
+
+        // Función de auto-reparación
+        function autoReparar() {
+            try {
+                // Reparar IDs de especialistas faltantes
+                capacitaciones.forEach(cap => {
+                    const espExiste = config.especialistas.find(esp => esp.id === cap.especialistaId);
+                    if (!espExiste && cap.especialistaNombre) {
+                        // Buscar por nombre
+                        const espPorNombre = config.especialistas.find(esp => esp.nombre === cap.especialistaNombre);
+                        if (espPorNombre) {
+                            cap.especialistaId = espPorNombre.id;
+                        }
+                    }
+                });
+                
+                // Asegurar colores únicos
+                config.especialistas.forEach((esp, index) => {
+                    if (!esp.color) {
+                        esp.color = specialistColors[index % specialistColors.length];
+                    }
+                });
+                
+                // Reordenar datos
+                capacitaciones = sortCapacitaciones(capacitaciones);
+                
+                guardarDatos();
+                updateAllViews();
+                
+                mostrarNotificacion('🔧 Sistema auto-reparado exitosamente', 'success');
+            } catch (error) {
+                console.error('Error en auto-reparación:', error);
+                mostrarNotificacion('❌ Error en auto-reparación', 'error');
+            }
+        }
+
+        // Validar integridad al cargar
+        setTimeout(() => {
+            if (!validarIntegridad()) {
+                autoReparar();
+            }
+        }, 1000);
+    </script>
+</body>
+</html>
